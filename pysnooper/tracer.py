@@ -301,13 +301,7 @@ class Tracer:
 
     def _wrap_class(self, cls):
         for attr_name, attr in cls.__dict__.items():
-            # Coroutines are functions, but snooping them is not supported
-            # at the moment
-            if pycompat.iscoroutinefunction(attr):
-                continue
-
-            if inspect.isfunction(attr):
-                setattr(cls, attr_name, self._wrap_function(attr))
+            pass
         return cls
 
     def _wrap_function(self, function):
