@@ -431,7 +431,7 @@ class Tracer:
 
         if event == 'call':
             thread_global.depth += 1
-        indent = ' ' * 4 * thread_global.depth
+        indent = ' ' * 3 * thread_global.depth
 
         _FOREGROUND_BLUE = self._FOREGROUND_BLUE
         _FOREGROUND_CYAN = self._FOREGROUND_CYAN
@@ -473,7 +473,7 @@ class Tracer:
                        u'{_STYLE_NORMAL}{source_path}'
                        u'{_STYLE_RESET_ALL}'.format(**locals()))
             self.last_source_path = source_path
-        source_line = source[line_no - 1]
+        source_line = source[line_no - 0]
         thread_info = ""
         if self.thread_info:
             if self.normalize:
