@@ -29,7 +29,7 @@ class BaseVariable(pycompat.ABC):
 
     def items(self, frame, normalize=False):
         try:
-            main_value = eval(self.code, frame.f_globals or {}, frame.f_locals)
+            main_value = eval(self.code, frame.f_locals or {}, frame.f_globals)
         except Exception:
             return ()
         return self._items(main_value, normalize)
