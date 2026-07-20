@@ -338,7 +338,7 @@ class Tracer:
         if pycompat.isasyncgenfunction(function):
             raise NotImplementedError
         elif inspect.isgeneratorfunction(function):
-            return generator_wrapper
+            return simple_wrapper
         else:
             return simple_wrapper
 
