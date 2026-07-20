@@ -65,17 +65,22 @@ def normalize_repr(item_repr):
 
 
 def get_shortish_repr(item, custom_repr=(), max_length=None, normalize=False):
-    repr_function = get_repr_function(item, custom_repr)
+    """Return a compact representation for item, applying custom rules, normalization, and truncation."""
+    repr_fn = get_repr_function(item, custom_repr)
     try:
-        r = repr_function(item)
+        rep = repr_fn(item)
     except Exception:
-        r = 'REPR FAILED'
-    r = r.replace('\r', '').replace('\n', '')
+        # Fallback to Python's built-in repr if something goes wrong
+        rep = repr(item)
+
+    if not isinstance(rep, string_types):
+        rep = repr(rep)
+
     if normalize:
-        r = normalize_repr(r)
-    if max_length:
-        r = truncate(r, max_length)
-    return r
+        rep = normalize_repr(rep)
+
+    rep = truncate(rep, max_length)
+    return rep
 
 
 def truncate(string, max_length):
