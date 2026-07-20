@@ -254,9 +254,6 @@ class Tracer:
         self.target_codes = set()
         self.target_frames = set()
         self.thread_local = threading.local()
-        if len(custom_repr) == 2 and not all(isinstance(x,
-                      pycompat.collections_abc.Iterable) for x in custom_repr):
-            custom_repr = (custom_repr,)
         self.custom_repr = custom_repr
         self.last_source_path = None
         self.max_variable_length = max_variable_length
