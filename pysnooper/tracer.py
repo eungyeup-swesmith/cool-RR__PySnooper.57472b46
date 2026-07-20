@@ -351,9 +351,6 @@ class Tracer:
             return
         thread_global.__dict__.setdefault('depth', -1)
         calling_frame = inspect.currentframe().f_back
-        if not self._is_internal_frame(calling_frame):
-            calling_frame.f_trace = self.trace
-            self.target_frames.add(calling_frame)
 
         stack = self.thread_local.__dict__.setdefault(
             'original_trace_functions', []
