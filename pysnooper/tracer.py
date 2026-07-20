@@ -139,11 +139,6 @@ def get_write_function(output, overwrite):
     if output is None:
         def write(s):
             stderr = sys.stderr
-            try:
-                stderr.write(s)
-            except UnicodeEncodeError:
-                # God damn Python 2
-                stderr.write(utils.shitcode(s))
     elif is_path:
         return FileWriter(output, overwrite).write
     elif callable(output):
