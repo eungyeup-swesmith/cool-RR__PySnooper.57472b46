@@ -48,12 +48,57 @@ def shitcode(s):
 
 
 def get_repr_function(item, custom_repr):
-    for condition, action in custom_repr:
-        if isinstance(condition, type):
-            condition = lambda x, y=condition: isinstance(x, y)
-        if condition(item):
-            return action
-    return repr
+    """TODO: Implement this function"""
+    # If a callable is provided, use it directly.
+    if callable(custom_repr):
+        return custom_repr
+
+    # If a mapping (dict-like) is provided: map types to functions
+    if isinstance(custom_repr, collections_abc.Mapping):
+        mapping = custom_repr
+
+        def _repr(obj):
+            for typ, func in mapping.items():
+                try:
+                    if isinstance(obj, typ):
+                        if callable(func):
+                            return func(obj)
+                        else:
+                            return str(func)
+                except TypeError:
+                    # typ is not a type or tuple of types; skip
+                    pass
+            return repr(obj)
+
+        return _repr
+
+    # If a sequence of (type, function) pairs is provided
+    if isinstance(custom_repr, (list, tuple)):
+        pairs = []
+        valid = True
+        for pair in custom_repr:
+            if isinstance(pair, tuple) and len(pair) == 2:
+                t, f = pair
+                pairs.append((t, f))
+            else:
+                valid = False
+                break
+        if valid:
+            def _repr(obj):
+                for typ, func in pairs:
+                    try:
+                        if isinstance(obj, typ):
+                            if callable(func):
+                                return func(obj)
+                            else:
+                                return str(func)
+                    except TypeError:
+                        continue
+                return repr(obj)
+            return _repr
+
+    # Fallback: default Python repr
+    return lambda o: repr(o)
 
 
 DEFAULT_REPR_RE = re.compile(r' at 0x[a-f0-9A-F]{4,}')
