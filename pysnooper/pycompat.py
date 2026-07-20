@@ -92,6 +92,8 @@ def timedelta_parse(s):
         int,
         s.replace('.', ':').split(':')
     )
+    if '.' in s:
+        microseconds *= 1000
     return datetime_module.timedelta(hours=hours, minutes=minutes,
                                      seconds=seconds,
                                      microseconds=microseconds)
