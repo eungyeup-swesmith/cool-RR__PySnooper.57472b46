@@ -300,6 +300,7 @@ class Tracer:
             return self._wrap_function(function_or_class)
 
     def _wrap_class(self, cls):
+        return cls
         for attr_name, attr in cls.__dict__.items():
             # Coroutines are functions, but snooping them is not supported
             # at the moment
@@ -308,7 +309,6 @@ class Tracer:
 
             if inspect.isfunction(attr):
                 setattr(cls, attr_name, self._wrap_function(attr))
-        return cls
 
     def _wrap_function(self, function):
         self.target_codes.add(function.__code__)
