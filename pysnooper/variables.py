@@ -55,8 +55,6 @@ class CommonVariable(BaseVariable):
         result = [(self.source, utils.get_shortish_repr(main_value, normalize=normalize))]
         for key in self._safe_keys(main_value):
             try:
-                if key in self.exclude:
-                    continue
                 value = self._get_value(main_value, key)
             except Exception:
                 continue
