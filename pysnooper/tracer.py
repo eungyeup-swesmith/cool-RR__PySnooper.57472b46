@@ -132,28 +132,62 @@ def get_path_and_source_from_frame(frame):
 
 
 def get_write_function(output, overwrite):
-    is_path = isinstance(output, (pycompat.PathLike, str))
-    if overwrite and not is_path:
-        raise Exception('`overwrite=True` can only be used when writing '
-                        'content to file.')
-    if output is None:
-        def write(s):
-            stderr = sys.stderr
-            try:
-                stderr.write(s)
-            except UnicodeEncodeError:
-                # God damn Python 2
-                stderr.write(utils.shitcode(s))
-    elif is_path:
-        return FileWriter(output, overwrite).write
-    elif callable(output):
-        write = output
-    else:
-        assert isinstance(output, utils.WritableStream)
+    """Return a function that writes logs to the desired destination.
 
-        def write(s):
-            output.write(s)
-    return write
+    The returned function accepts a single string argument and writes it to:
+    - sys.stderr if output is None
+    - a file (via FileWriter) if output is a path
+    - a provided file-like object if it has a write method
+
+    All writes are protected by a global lock to ensure thread-safe logging.
+    """
+    # Create a module-level lock on first use
+    if not hasattr(get_write_function, "_lock"):
+        get_write_function._lock = threading.Lock()
+
+    lock = get_write_function._lock
+
+    if output is None:
+        def write_to_stderr(s):
+            with lock:
+                sys.stderr.write(s)
+                try:
+                    sys.stderr.flush()
+                except Exception:
+                    pass
+        return write_to_stderr
+
+    # If output is a path (string), use FileWriter
+    if isinstance(output, (str, bytes)):
+        path = pycompat.text_type(output)
+        fw = FileWriter(path, overwrite)
+
+        def write_to_file(s):
+            with lock:
+                fw.write(s)
+
+        return write_to_file
+
+    # If output is a file-like object with a write method
+    if hasattr(output, 'write'):
+        def write_to_stream(s):
+            with lock:
+                output.write(s)
+                try:
+                    output.flush()
+                except Exception:
+                    pass
+        return write_to_stream
+
+    # Fallback: treat as stderr if destination is unrecognized
+    def write_to_stderr_fallback(s):
+        with lock:
+            sys.stderr.write(s)
+            try:
+                sys.stderr.flush()
+            except Exception:
+                pass
+    return write_to_stderr_fallback
 
 
 class FileWriter(object):
