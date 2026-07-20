@@ -115,10 +115,38 @@ class Indices(Keys):
         return range(len(main_value))[self._slice]
 
     def __getitem__(self, item):
-        assert isinstance(item, slice)
-        result = deepcopy(self)
-        result._slice = item
-        return result
+        """TODO: Implement this function"""
+        if isinstance(item, slice):
+            def fmt_slice(slc):
+                # Represent Python slice syntax correctly, e.g., [:], [1:], [:3], [1:3], [::2], etc.
+                if slc.start is None and slc.stop is None and slc.step is None:
+                    return ':'
+                start = '' if slc.start is None else str(slc.start)
+                stop = '' if slc.stop is None else str(slc.stop)
+                step = '' if slc.step is None else str(slc.step)
+
+                if slc.start is None and slc.stop is not None and slc.step is None:
+                    return ':{}'.format(stop)
+                if slc.start is None and slc.stop is None and slc.step is not None:
+                    return '::{}'.format(step)
+                if slc.start is not None and slc.stop is None and slc.step is None:
+                    return '{}:'.format(start)
+                if slc.start is not None and slc.stop is not None and slc.step is None:
+                    return '{}:{}'.format(start, stop)
+                if slc.start is None and slc.stop is not None and slc.step is not None:
+                    return ':{}:{}'.format(stop, step)
+                if slc.start is not None and slc.stop is None and slc.step is not None:
+                    return '{}::{}'.format(start, step)
+                if slc.start is not None and slc.stop is not None and slc.step is not None:
+                    return '{}:{}:{}'.format(start, stop, step)
+                # Fallback (shouldn't normally be hit)
+                return '{}:{}:{}'.format(start, stop, step)
+
+            slice_str = fmt_slice(item)
+            new_source = '{}[{}]'.format(self.unambiguous_source, slice_str)
+        else:
+            new_source = '{}[{}]'.format(self.unambiguous_source, item)
+        return self.__class__(new_source, self.exclude)
 
 
 class Exploding(BaseVariable):
