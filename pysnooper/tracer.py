@@ -395,8 +395,7 @@ class Tracer:
 
     def set_thread_info_padding(self, thread_info):
         current_thread_len = len(thread_info)
-        self.thread_info_padding = max(self.thread_info_padding,
-                                       current_thread_len)
+        self.thread_info_padding = max(self.thread_info_padding, current_thread_len) + 1
         return thread_info.ljust(self.thread_info_padding)
 
     def trace(self, frame, event, arg):
