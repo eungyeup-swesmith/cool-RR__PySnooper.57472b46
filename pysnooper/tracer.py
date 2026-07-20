@@ -47,7 +47,8 @@ def get_local_reprs(frame, watch=(), custom_repr=(), max_length=None, normalize=
 
 class UnavailableSource(object):
     def __getitem__(self, i):
-        return u'SOURCE IS UNAVAILABLE'
+        """Return a placeholder line when source is unavailable."""
+        return '<source unavailable>'
 
 
 source_and_path_cache = {}
