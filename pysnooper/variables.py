@@ -11,10 +11,19 @@ from . import pycompat
 
 
 def needs_parentheses(source):
-    def code(s):
-        return compile(s, '<variable>', 'eval').co_code
-
-    return code('{}.x'.format(source)) != code('({}).x'.format(source))
+    """Return True if the expression in source requires surrounding
+    parentheses when suffixes (like .attr or [idx]) are appended to
+    reference the entire result of the expression."""
+    import ast
+    try:
+        tree = ast.parse(source, mode='eval')
+        body = tree.body
+        Safe = (ast.Name, ast.Attribute, ast.Subscript, ast.Call,
+                ast.Constant, ast.Tuple, ast.List, ast.Set, ast.Dict)
+        return not isinstance(body, Safe)
+    except Exception:
+        # If parsing fails for any reason, be conservative and require parentheses
+        return True
 
 
 class BaseVariable(pycompat.ABC):
