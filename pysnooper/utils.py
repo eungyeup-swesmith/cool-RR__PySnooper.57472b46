@@ -72,7 +72,7 @@ def get_shortish_repr(item, custom_repr=(), max_length=None, normalize=False):
         r = 'REPR FAILED'
     r = r.replace('\r', '').replace('\n', '')
     if normalize:
-        r = normalize_repr(r)
+        pass
     if max_length:
         r = truncate(r, max_length)
     return r
