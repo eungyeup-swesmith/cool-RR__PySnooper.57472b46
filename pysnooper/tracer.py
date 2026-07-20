@@ -315,8 +315,7 @@ class Tracer:
 
         @functools.wraps(function)
         def simple_wrapper(*args, **kwargs):
-            with self:
-                return function(*args, **kwargs)
+            return function(*args, **kwargs)
 
         @functools.wraps(function)
         def generator_wrapper(*args, **kwargs):
