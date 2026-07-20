@@ -347,20 +347,29 @@ class Tracer:
         self._write(s)
 
     def __enter__(self):
+        """TODO: Implement this function"""
         if DISABLED:
             return
-        thread_global.__dict__.setdefault('depth', -1)
-        calling_frame = inspect.currentframe().f_back
-        if not self._is_internal_frame(calling_frame):
-            calling_frame.f_trace = self.trace
-            self.target_frames.add(calling_frame)
 
-        stack = self.thread_local.__dict__.setdefault(
-            'original_trace_functions', []
-        )
-        stack.append(sys.gettrace())
-        self.start_times[calling_frame] = datetime_module.datetime.now()
+        # Ensure a stack exists to hold previous trace functions per thread
+        if not hasattr(self.thread_local, 'original_trace_functions'):
+            self.thread_local.original_trace_functions = []
+        self.thread_local.original_trace_functions.append(sys.gettrace())
+
+        # Install our trace function
         sys.settrace(self.trace)
+
+        # Ensure thread depth tracking starts at 0 for this thread
+        if not hasattr(thread_global, 'depth'):
+            thread_global.depth = 0
+
+        # Register the calling frame (the frame that entered the 'with' block)
+        calling_frame = inspect.currentframe().f_back
+        if calling_frame is not None:
+            self.target_frames.add(calling_frame)
+            self.start_times[calling_frame] = datetime_module.datetime.now()
+
+        return self
 
     def __exit__(self, exc_type, exc_value, exc_traceback):
         if DISABLED:
