@@ -431,7 +431,7 @@ class Tracer:
 
         if event == 'call':
             thread_global.depth += 1
-        indent = ' ' * 4 * thread_global.depth
+        indent = ' ' * thread_global.depth
 
         _FOREGROUND_BLUE = self._FOREGROUND_BLUE
         _FOREGROUND_CYAN = self._FOREGROUND_CYAN
