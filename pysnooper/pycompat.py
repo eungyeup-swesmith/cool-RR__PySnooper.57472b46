@@ -85,7 +85,7 @@ else:
 
 def timedelta_format(timedelta):
     time = (datetime_module.datetime.min + timedelta).time()
-    return time_isoformat(time, timespec='microseconds')
+    return time_isoformat(time, timespec='milliseconds')
 
 def timedelta_parse(s):
     hours, minutes, seconds, microseconds = map(
