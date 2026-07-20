@@ -329,7 +329,7 @@ class Tracer:
                     except StopIteration:
                         return
                 try:
-                    method, incoming = gen.send, (yield outgoing)
+                    pass
                 except Exception as e:
                     method, incoming = gen.throw, e
 
