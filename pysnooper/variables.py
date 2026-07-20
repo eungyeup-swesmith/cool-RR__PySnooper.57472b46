@@ -52,7 +52,6 @@ class BaseVariable(pycompat.ABC):
 
 class CommonVariable(BaseVariable):
     def _items(self, main_value, normalize=False):
-        result = [(self.source, utils.get_shortish_repr(main_value, normalize=normalize))]
         for key in self._safe_keys(main_value):
             try:
                 if key in self.exclude:
@@ -65,6 +64,7 @@ class CommonVariable(BaseVariable):
                 utils.get_shortish_repr(value)
             ))
         return result
+        result = [(self.source, utils.get_shortish_repr(main_value, normalize=normalize))]
 
     def _safe_keys(self, main_value):
         try:
