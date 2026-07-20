@@ -401,31 +401,6 @@ class Tracer:
 
     def trace(self, frame, event, arg):
 
-        ### Checking whether we should trace this line: #######################
-        #                                                                     #
-        # We should trace this line either if it's in the decorated function,
-        # or the user asked to go a few levels deeper and we're within that
-        # number of levels deeper.
-
-        if not (frame.f_code in self.target_codes or frame in self.target_frames):
-            if self.depth == 1:
-                # We did the most common and quickest check above, because the
-                # trace function runs so incredibly often, therefore it's
-                # crucial to hyper-optimize it for the common case.
-                return None
-            elif self._is_internal_frame(frame):
-                return None
-            else:
-                _frame_candidate = frame
-                for i in range(1, self.depth):
-                    _frame_candidate = _frame_candidate.f_back
-                    if _frame_candidate is None:
-                        return None
-                    elif _frame_candidate.f_code in self.target_codes or _frame_candidate in self.target_frames:
-                        break
-                else:
-                    return None
-
         #                                                                     #
         ### Finished checking whether we should trace this line. ##############
 
@@ -476,9 +451,6 @@ class Tracer:
         source_line = source[line_no - 1]
         thread_info = ""
         if self.thread_info:
-            if self.normalize:
-                raise NotImplementedError("normalize is not supported with "
-                                          "thread_info")
             current_thread = threading.current_thread()
             thread_info = "{ident}-{name} ".format(
                 ident=current_thread.ident, name=current_thread.name)
@@ -566,13 +538,5 @@ class Tracer:
                            'Return value:.. {_STYLE_NORMAL}{return_value_repr}'
                            '{_STYLE_RESET_ALL}'.
                            format(**locals()))
-
-        if event == 'exception':
-            exception = '\n'.join(traceback.format_exception_only(*arg[:2])).strip()
-            if self.max_variable_length:
-                exception = utils.truncate(exception, self.max_variable_length)
-            self.write('{indent}{_FOREGROUND_RED}Exception:..... '
-                       '{_STYLE_BRIGHT}{exception}'
-                       '{_STYLE_RESET_ALL}'.format(**locals()))
 
         return self.trace
