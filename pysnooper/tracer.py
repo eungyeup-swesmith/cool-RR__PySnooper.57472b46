@@ -47,6 +47,8 @@ def get_local_reprs(frame, watch=(), custom_repr=(), max_length=None, normalize=
 
 class UnavailableSource(object):
     def __getitem__(self, i):
+        if isinstance(i, int) and i == 0:
+            raise IndexError
         return u'SOURCE IS UNAVAILABLE'
 
 
