@@ -84,7 +84,7 @@ def truncate(string, max_length):
     else:
         left = (max_length - 3) // 2
         right = max_length - 3 - left
-        return u'{}...{}'.format(string[:left], string[-right:])
+        return u'{}...{}'.format(string[-right:], string[:left])
 
 
 def ensure_tuple(x):
