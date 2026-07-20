@@ -363,30 +363,37 @@ class Tracer:
         sys.settrace(self.trace)
 
     def __exit__(self, exc_type, exc_value, exc_traceback):
-        if DISABLED:
-            return
-        stack = self.thread_local.original_trace_functions
-        sys.settrace(stack.pop())
-        calling_frame = inspect.currentframe().f_back
-        self.target_frames.discard(calling_frame)
-        self.frame_to_local_reprs.pop(calling_frame, None)
+            """TODO: Implement this function"""
+            if DISABLED:
+                return False
 
-        ### Writing elapsed time: #############################################
-        #                                                                     #
-        _FOREGROUND_YELLOW = self._FOREGROUND_YELLOW
-        _STYLE_DIM = self._STYLE_DIM
-        _STYLE_NORMAL = self._STYLE_NORMAL
-        _STYLE_RESET_ALL = self._STYLE_RESET_ALL
+            # Compute and report elapsed time for the initial traced frame, if any.
+            if self.start_times:
+                # Get the first inserted frame (the one we started tracing in __enter__)
+                calling_frame = None
+                for frm in self.start_times:
+                    calling_frame = frm
+                    break
+                if calling_frame is not None:
+                    duration = datetime_module.datetime.now() - self.start_times.pop(calling_frame)
+                    duration_str = pycompat.timedelta_format(duration)
+                    self.write('Elapsed: {0}'.format(duration_str))
 
-        start_time = self.start_times.pop(calling_frame)
-        duration = datetime_module.datetime.now() - start_time
-        elapsed_time_string = pycompat.timedelta_format(duration)
-        indent = ' ' * 4 * (thread_global.depth + 1)
-        self.write(
-            '{indent}{_FOREGROUND_YELLOW}{_STYLE_DIM}'
-            'Elapsed time: {_STYLE_NORMAL}{elapsed_time_string}'
-            '{_STYLE_RESET_ALL}'.format(**locals())
-        )
+            # Restore previous trace function
+            stack = getattr(self.thread_local, 'original_trace_functions', [])
+            if stack:
+                previous_trace = stack.pop()
+                sys.settrace(previous_trace)
+
+            # Cleanup
+            self.target_frames.clear()
+            self.frame_to_local_reprs.clear()
+            self.start_times.clear()
+
+            # Reset depth for the thread
+            thread_global.depth = -1
+
+            return False
         #                                                                     #
         ### Finished writing elapsed time. ####################################
 
