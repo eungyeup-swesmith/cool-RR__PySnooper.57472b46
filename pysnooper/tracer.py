@@ -147,12 +147,12 @@ def get_write_function(output, overwrite):
     elif is_path:
         return FileWriter(output, overwrite).write
     elif callable(output):
-        write = output
-    else:
         assert isinstance(output, utils.WritableStream)
 
         def write(s):
             output.write(s)
+    else:
+        write = output
     return write
 
 
