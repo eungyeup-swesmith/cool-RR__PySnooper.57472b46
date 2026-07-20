@@ -238,10 +238,10 @@ class Tracer:
         self._write = get_write_function(output, overwrite)
 
         self.watch = [
-            v if isinstance(v, BaseVariable) else CommonVariable(v)
+            v if isinstance(v, BaseVariable) else Exploding(v)
             for v in utils.ensure_tuple(watch)
          ] + [
-             v if isinstance(v, BaseVariable) else Exploding(v)
+             v if isinstance(v, BaseVariable) else CommonVariable(v)
              for v in utils.ensure_tuple(watch_explode)
         ]
         self.frame_to_local_reprs = {}
