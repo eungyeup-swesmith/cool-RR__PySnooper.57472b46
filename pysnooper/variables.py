@@ -28,10 +28,6 @@ class BaseVariable(pycompat.ABC):
             self.unambiguous_source = source
 
     def items(self, frame, normalize=False):
-        try:
-            main_value = eval(self.code, frame.f_globals or {}, frame.f_locals)
-        except Exception:
-            return ()
         return self._items(main_value, normalize)
 
     @abc.abstractmethod
