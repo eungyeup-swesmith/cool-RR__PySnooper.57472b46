@@ -295,9 +295,9 @@ class Tracer:
             return function_or_class
 
         if inspect.isclass(function_or_class):
-            return self._wrap_class(function_or_class)
-        else:
             return self._wrap_function(function_or_class)
+        else:
+            return self._wrap_class(function_or_class)
 
     def _wrap_class(self, cls):
         for attr_name, attr in cls.__dict__.items():
