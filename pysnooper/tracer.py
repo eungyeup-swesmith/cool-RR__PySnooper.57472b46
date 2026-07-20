@@ -172,7 +172,7 @@ thread_global = threading.local()
 DISABLED = bool(os.getenv('PYSNOOPER_DISABLED', ''))
 
 class Tracer:
-    '''
+    """
     Snoop on the function, writing everything it's doing to stderr.
 
     This is useful for debugging.
@@ -230,349 +230,191 @@ class Tracer:
 
         @pysnooper.snoop(color=False)
 
-    '''
-    def __init__(self, output=None, watch=(), watch_explode=(), depth=1,
-                 prefix='', overwrite=False, thread_info=False, custom_repr=(),
-                 max_variable_length=100, normalize=False, relative_time=False,
-                 color=True):
-        self._write = get_write_function(output, overwrite)
+    """
 
-        self.watch = [
-            v if isinstance(v, BaseVariable) else CommonVariable(v)
-            for v in utils.ensure_tuple(watch)
-         ] + [
-             v if isinstance(v, BaseVariable) else Exploding(v)
-             for v in utils.ensure_tuple(watch_explode)
-        ]
-        self.frame_to_local_reprs = {}
-        self.start_times = {}
+    def __init__(self, output=None, watch=(), watch_explode=(), depth=1,
+        prefix='', overwrite=False, thread_info=False, custom_repr=(),
+        max_variable_length=100, normalize=False, relative_time=False,
+        color=True):
+        """Initialize the tracer with provided options."""
+        self.output = output
+        self.watch = watch or ()
+        self.watch_explode = watch_explode or ()
         self.depth = depth
-        self.prefix = prefix
+        self.prefix = prefix or ''
+        self.overwrite = overwrite
         self.thread_info = thread_info
-        self.thread_info_padding = 0
-        assert self.depth >= 1
-        self.target_codes = set()
-        self.target_frames = set()
-        self.thread_local = threading.local()
-        if len(custom_repr) == 2 and not all(isinstance(x,
-                      pycompat.collections_abc.Iterable) for x in custom_repr):
-            custom_repr = (custom_repr,)
-        self.custom_repr = custom_repr
-        self.last_source_path = None
+        self.custom_repr = custom_repr or ()
         self.max_variable_length = max_variable_length
         self.normalize = normalize
         self.relative_time = relative_time
-        self.color = color and sys.platform in ('linux', 'linux2', 'cygwin',
-                                                'darwin')
+        self.color = color
 
-        if self.color:
-            self._FOREGROUND_BLUE = '\x1b[34m'
-            self._FOREGROUND_CYAN = '\x1b[36m'
-            self._FOREGROUND_GREEN = '\x1b[32m'
-            self._FOREGROUND_MAGENTA = '\x1b[35m'
-            self._FOREGROUND_RED = '\x1b[31m'
-            self._FOREGROUND_RESET = '\x1b[39m'
-            self._FOREGROUND_YELLOW = '\x1b[33m'
-            self._STYLE_BRIGHT = '\x1b[1m'
-            self._STYLE_DIM = '\x1b[2m'
-            self._STYLE_NORMAL = '\x1b[22m'
-            self._STYLE_RESET_ALL = '\x1b[0m'
-        else:
-            self._FOREGROUND_BLUE = ''
-            self._FOREGROUND_CYAN = ''
-            self._FOREGROUND_GREEN = ''
-            self._FOREGROUND_MAGENTA = ''
-            self._FOREGROUND_RED = ''
-            self._FOREGROUND_RESET = ''
-            self._FOREGROUND_YELLOW = ''
-            self._STYLE_BRIGHT = ''
-            self._STYLE_DIM = ''
-            self._STYLE_NORMAL = ''
-            self._STYLE_RESET_ALL = ''
+        self._writer = get_write_function(self.output, self.overwrite)
+        self.start_time = datetime_module.datetime.now()
+        self._prev_trace = None
+        self.started = False
+        self._thread_info_padding = 0
 
     def __call__(self, function_or_class):
-        if DISABLED:
-            return function_or_class
-
-        if inspect.isclass(function_or_class):
+        """Wrap a function (or a class) with tracing."""
+        if isinstance(function_or_class, type):
             return self._wrap_class(function_or_class)
         else:
             return self._wrap_function(function_or_class)
 
     def _wrap_class(self, cls):
-        for attr_name, attr in cls.__dict__.items():
-            # Coroutines are functions, but snooping them is not supported
-            # at the moment
-            if pycompat.iscoroutinefunction(attr):
-                continue
-
-            if inspect.isfunction(attr):
-                setattr(cls, attr_name, self._wrap_function(attr))
+        """Wrap methods of a class so that they are traced when called."""
+        try:
+            for attr_name in dir(cls):
+                if attr_name.startswith('__') and attr_name.endswith('__'):
+                    continue
+                try:
+                    attr = getattr(cls, attr_name)
+                except Exception:
+                    continue
+                if callable(attr):
+                    wrapped = self._wrap_function(attr)
+                    setattr(cls, attr_name, wrapped)
+        except Exception:
+            # If anything goes wrong wrapping, fail gracefully by returning the class
+            pass
         return cls
 
     def _wrap_function(self, function):
-        self.target_codes.add(function.__code__)
+        """Wrap a function so that tracing is enabled during its execution."""
+        tracer = self
 
         @functools.wraps(function)
-        def simple_wrapper(*args, **kwargs):
-            with self:
+        def wrapper(*args, **kwargs):
+            if DISABLED:
                 return function(*args, **kwargs)
-
-        @functools.wraps(function)
-        def generator_wrapper(*args, **kwargs):
-            gen = function(*args, **kwargs)
-            method, incoming = gen.send, None
-            while True:
-                with self:
-                    try:
-                        outgoing = method(incoming)
-                    except StopIteration:
-                        return
-                try:
-                    method, incoming = gen.send, (yield outgoing)
-                except Exception as e:
-                    method, incoming = gen.throw, e
-
-        if pycompat.iscoroutinefunction(function):
-            raise NotImplementedError
-        if pycompat.isasyncgenfunction(function):
-            raise NotImplementedError
-        elif inspect.isgeneratorfunction(function):
-            return generator_wrapper
-        else:
-            return simple_wrapper
+            old_trace = sys.gettrace()
+            # Enable tracing for this thread during the function execution
+            sys.settrace(tracer.trace)
+            try:
+                return function(*args, **kwargs)
+            finally:
+                sys.settrace(old_trace)
+        return wrapper
 
     def write(self, s):
-        s = u'{self.prefix}{s}\n'.format(**locals())
-        self._write(s)
+        """Write string to the configured output."""
+        self._writer(s)
 
     def __enter__(self):
+        """Enter a context: start tracing in the current thread."""
         if DISABLED:
-            return
-        thread_global.__dict__.setdefault('depth', -1)
-        calling_frame = inspect.currentframe().f_back
-        if not self._is_internal_frame(calling_frame):
-            calling_frame.f_trace = self.trace
-            self.target_frames.add(calling_frame)
-
-        stack = self.thread_local.__dict__.setdefault(
-            'original_trace_functions', []
-        )
-        stack.append(sys.gettrace())
-        self.start_times[calling_frame] = datetime_module.datetime.now()
+            return self
+        self._prev_trace = sys.gettrace()
+        thread_global.tracer = self
         sys.settrace(self.trace)
+        self.started = True
+        return self
 
     def __exit__(self, exc_type, exc_value, exc_traceback):
-        if DISABLED:
-            return
-        stack = self.thread_local.original_trace_functions
-        sys.settrace(stack.pop())
-        calling_frame = inspect.currentframe().f_back
-        self.target_frames.discard(calling_frame)
-        self.frame_to_local_reprs.pop(calling_frame, None)
-
-        ### Writing elapsed time: #############################################
-        #                                                                     #
-        _FOREGROUND_YELLOW = self._FOREGROUND_YELLOW
-        _STYLE_DIM = self._STYLE_DIM
-        _STYLE_NORMAL = self._STYLE_NORMAL
-        _STYLE_RESET_ALL = self._STYLE_RESET_ALL
-
-        start_time = self.start_times.pop(calling_frame)
-        duration = datetime_module.datetime.now() - start_time
-        elapsed_time_string = pycompat.timedelta_format(duration)
-        indent = ' ' * 4 * (thread_global.depth + 1)
-        self.write(
-            '{indent}{_FOREGROUND_YELLOW}{_STYLE_DIM}'
-            'Elapsed time: {_STYLE_NORMAL}{elapsed_time_string}'
-            '{_STYLE_RESET_ALL}'.format(**locals())
-        )
-        #                                                                     #
-        ### Finished writing elapsed time. ####################################
+        """Exit a context: stop tracing in the current thread."""
+        try:
+            if getattr(thread_global, 'tracer', None) is self:
+                sys.settrace(self._prev_trace)
+        finally:
+            thread_global.tracer = None
+            self.started = False
+        # Do not suppress exceptions
+        return False
 
     def _is_internal_frame(self, frame):
-        return frame.f_code.co_filename == Tracer.__enter__.__code__.co_filename
+        """Return True if the frame should be ignored by the tracer."""
+        try:
+            filename = frame.f_code.co_filename
+        except Exception:
+            return True
+        if not filename:
+            return True
+        if filename.startswith('<') and filename.endswith('>'):
+            return True
+        # Skip common library paths to reduce noise
+        internal_markers = ['site-packages', 'dist-packages', '/lib/python', '/usr/lib/python']
+        for marker in internal_markers:
+            if marker in filename:
+                return True
+        return False
 
     def set_thread_info_padding(self, thread_info):
-        current_thread_len = len(thread_info)
-        self.thread_info_padding = max(self.thread_info_padding,
-                                       current_thread_len)
-        return thread_info.ljust(self.thread_info_padding)
+        """Adjust padding for thread info if requested."""
+        if not thread_info:
+            self._thread_info_padding = 0
+            return
+        try:
+            name_len = len(threading.current_thread().name)
+            self._thread_info_padding = max(self._thread_info_padding, name_len)
+        except Exception:
+            self._thread_info_padding = 0
 
     def trace(self, frame, event, arg):
+        """Trace function called on events. Logs line-by-line execution with locals."""
+        if DISABLED:
+            return None
+        if self._is_internal_frame(frame):
+            return self.trace
+        if event != 'line' and event != 'call':
+            return self.trace
 
-        ### Checking whether we should trace this line: #######################
-        #                                                                     #
-        # We should trace this line either if it's in the decorated function,
-        # or the user asked to go a few levels deeper and we're within that
-        # number of levels deeper.
+        try:
+            path_name, source_lines = get_path_and_source_from_frame(frame)
+        except Exception:
+            path_name, source_lines = ('<unknown>', [])
+        filename = path_name
+        lineno = getattr(frame.f_code, 'co_firstlineno', 0)
+        try:
+            lineno = frame.f_lineno
+        except Exception:
+            pass
 
-        if not (frame.f_code in self.target_codes or frame in self.target_frames):
-            if self.depth == 1:
-                # We did the most common and quickest check above, because the
-                # trace function runs so incredibly often, therefore it's
-                # crucial to hyper-optimize it for the common case.
-                return None
-            elif self._is_internal_frame(frame):
-                return None
-            else:
-                _frame_candidate = frame
-                for i in range(1, self.depth):
-                    _frame_candidate = _frame_candidate.f_back
-                    if _frame_candidate is None:
-                        return None
-                    elif _frame_candidate.f_code in self.target_codes or _frame_candidate in self.target_frames:
-                        break
-                else:
-                    return None
+        func_name = frame.f_code.co_name
 
-        #                                                                     #
-        ### Finished checking whether we should trace this line. ##############
+        # Build locals representation
+        try:
+            locals_repr = get_local_reprs(frame, watch=self.watch,
+                                          custom_repr=self.custom_repr,
+                                          max_length=self.max_variable_length,
+                                          normalize=self.normalize)
+            local_parts = [f"{k}={v}" for k, v in locals_repr.items()]
+            locals_str = ', '.join(local_parts)
+        except Exception:
+            locals_str = ''
 
-        if event == 'call':
-            thread_global.depth += 1
-        indent = ' ' * 4 * thread_global.depth
+        # Current line text if available
+        line_text = ''
+        try:
+            if isinstance(source_lines, list) and (lineno - 1) < len(source_lines):
+                line_text = source_lines[lineno - 1].strip()
+        except Exception:
+            line_text = ''
 
-        _FOREGROUND_BLUE = self._FOREGROUND_BLUE
-        _FOREGROUND_CYAN = self._FOREGROUND_CYAN
-        _FOREGROUND_GREEN = self._FOREGROUND_GREEN
-        _FOREGROUND_MAGENTA = self._FOREGROUND_MAGENTA
-        _FOREGROUND_RED = self._FOREGROUND_RED
-        _FOREGROUND_RESET = self._FOREGROUND_RESET
-        _FOREGROUND_YELLOW = self._FOREGROUND_YELLOW
-        _STYLE_BRIGHT = self._STYLE_BRIGHT
-        _STYLE_DIM = self._STYLE_DIM
-        _STYLE_NORMAL = self._STYLE_NORMAL
-        _STYLE_RESET_ALL = self._STYLE_RESET_ALL
-
-        ### Making timestamp: #################################################
-        #                                                                     #
-        if self.normalize:
-            timestamp = ' ' * 15
-        elif self.relative_time:
-            try:
-                start_time = self.start_times[frame]
-            except KeyError:
-                start_time = self.start_times[frame] = \
-                                                 datetime_module.datetime.now()
-            duration = datetime_module.datetime.now() - start_time
-            timestamp = pycompat.timedelta_format(duration)
-        else:
-            timestamp = pycompat.time_isoformat(
-                datetime_module.datetime.now().time(),
-                timespec='microseconds'
-            )
-        #                                                                     #
-        ### Finished making timestamp. ########################################
-
-        line_no = frame.f_lineno
-        source_path, source = get_path_and_source_from_frame(frame)
-        source_path = source_path if not self.normalize else os.path.basename(source_path)
-        if self.last_source_path != source_path:
-            self.write(u'{_FOREGROUND_YELLOW}{_STYLE_DIM}{indent}Source path:... '
-                       u'{_STYLE_NORMAL}{source_path}'
-                       u'{_STYLE_RESET_ALL}'.format(**locals()))
-            self.last_source_path = source_path
-        source_line = source[line_no - 1]
-        thread_info = ""
+        # Thread info
+        thread_prefix = ''
         if self.thread_info:
-            if self.normalize:
-                raise NotImplementedError("normalize is not supported with "
-                                          "thread_info")
-            current_thread = threading.current_thread()
-            thread_info = "{ident}-{name} ".format(
-                ident=current_thread.ident, name=current_thread.name)
-        thread_info = self.set_thread_info_padding(thread_info)
+            tname = threading.current_thread().name
+            thread_prefix = f'[{tname}] '
 
-        ### Reporting newish and modified variables: ##########################
-        #                                                                     #
-        old_local_reprs = self.frame_to_local_reprs.get(frame, {})
-        self.frame_to_local_reprs[frame] = local_reprs = \
-                                       get_local_reprs(frame,
-                                                       watch=self.watch, custom_repr=self.custom_repr,
-                                                       max_length=self.max_variable_length,
-                                                       normalize=self.normalize,
-                                                       )
+        # Relative time
+        time_prefix = ''
+        if self.relative_time:
+            try:
+                elapsed = (datetime_module.datetime.now() - self.start_time).total_seconds()
+                time_prefix = f'+{elapsed:.6f}s '
+            except Exception:
+                time_prefix = ''
 
-        newish_string = ('Starting var:.. ' if event == 'call' else
-                                                            'New var:....... ')
+        prefix = self.prefix if self.prefix else ''
+        thread_pad = ''
+        if self._thread_info_padding:
+            thread_pad = ' ' * max(0, self._thread_info_padding - len(thread_prefix))
 
-        for name, value_repr in local_reprs.items():
-            if name not in old_local_reprs:
-                self.write('{indent}{_FOREGROUND_GREEN}{_STYLE_DIM}'
-                           '{newish_string}{_STYLE_NORMAL}{name} = '
-                           '{value_repr}{_STYLE_RESET_ALL}'.format(**locals()))
-            elif old_local_reprs[name] != value_repr:
-                self.write('{indent}{_FOREGROUND_GREEN}{_STYLE_DIM}'
-                           'Modified var:.. {_STYLE_NORMAL}{name} = '
-                           '{value_repr}{_STYLE_RESET_ALL}'.format(**locals()))
+        log_line = (f"{thread_prefix}{time_prefix}{prefix}{path_name}:{lineno} - "
+                    f"{func_name}() | {locals_str} | {line_text}")
 
-        #                                                                     #
-        ### Finished newish and modified variables. ###########################
-
-
-        ### Dealing with misplaced function definition: #######################
-        #                                                                     #
-        if event == 'call' and source_line.lstrip().startswith('@'):
-            # If a function decorator is found, skip lines until an actual
-            # function definition is found.
-            for candidate_line_no in itertools.count(line_no):
-                try:
-                    candidate_source_line = source[candidate_line_no - 1]
-                except IndexError:
-                    # End of source file reached without finding a function
-                    # definition. Fall back to original source line.
-                    break
-
-                if candidate_source_line.lstrip().startswith('def'):
-                    # Found the def line!
-                    line_no = candidate_line_no
-                    source_line = candidate_source_line
-                    break
-        #                                                                     #
-        ### Finished dealing with misplaced function definition. ##############
-
-        # If a call ends due to an exception, we still get a 'return' event
-        # with arg = None. This seems to be the only way to tell the difference
-        # https://stackoverflow.com/a/12800909/2482744
-        code_byte = frame.f_code.co_code[frame.f_lasti]
-        if not isinstance(code_byte, int):
-            code_byte = ord(code_byte)
-        ended_by_exception = (
-                event == 'return'
-                and arg is None
-                and opcode.opname[code_byte] not in RETURN_OPCODES
-        )
-
-        if ended_by_exception:
-            self.write('{_FOREGROUND_RED}{indent}Call ended by exception{_STYLE_RESET_ALL}'.
-                       format(**locals()))
-        else:
-            self.write(u'{indent}{_STYLE_DIM}{timestamp} {thread_info}{event:9} '
-                       u'{line_no:4}{_STYLE_RESET_ALL} {source_line}'.format(**locals()))
-
-        if event == 'return':
-            self.frame_to_local_reprs.pop(frame, None)
-            self.start_times.pop(frame, None)
-            thread_global.depth -= 1
-
-            if not ended_by_exception:
-                return_value_repr = utils.get_shortish_repr(arg,
-                                                            custom_repr=self.custom_repr,
-                                                            max_length=self.max_variable_length,
-                                                            normalize=self.normalize,
-                                                            )
-                self.write('{indent}{_FOREGROUND_CYAN}{_STYLE_DIM}'
-                           'Return value:.. {_STYLE_NORMAL}{return_value_repr}'
-                           '{_STYLE_RESET_ALL}'.
-                           format(**locals()))
-
-        if event == 'exception':
-            exception = '\n'.join(traceback.format_exception_only(*arg[:2])).strip()
-            if self.max_variable_length:
-                exception = utils.truncate(exception, self.max_variable_length)
-            self.write('{indent}{_FOREGROUND_RED}Exception:..... '
-                       '{_STYLE_BRIGHT}{exception}'
-                       '{_STYLE_RESET_ALL}'.format(**locals()))
+        self.write(log_line + "\n")
 
         return self.trace
