@@ -84,8 +84,17 @@ else:
 
 
 def timedelta_format(timedelta):
-    time = (datetime_module.datetime.min + timedelta).time()
-    return time_isoformat(time, timespec='microseconds')
+    """TODO: Implement this function"""
+    neg = timedelta < datetime_module.timedelta(0)
+    td = -timedelta if neg else timedelta
+
+    hours = td.days * 24 + td.seconds // 3600
+    minutes = (td.seconds % 3600) // 60
+    seconds = td.seconds % 60
+    microseconds = td.microseconds
+
+    sign = '-' if neg else ''
+    return '{}{}:{:02d}:{:02d}.{:06d}'.format(sign, hours, minutes, seconds, microseconds)
 
 def timedelta_parse(s):
     hours, minutes, seconds, microseconds = map(
