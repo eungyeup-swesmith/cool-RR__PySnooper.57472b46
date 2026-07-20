@@ -18,36 +18,85 @@ def needs_parentheses(source):
 
 
 class BaseVariable(pycompat.ABC):
+
     def __init__(self, source, exclude=()):
+        """Initialize a variable representation.
+
+        - source: a string expression or key used to resolve the main value from a frame.
+        - exclude: iterable of keys to exclude when listing child items.
+        """
         self.source = source
-        self.exclude = utils.ensure_tuple(exclude)
-        self.code = compile(source, '<variable>', 'eval')
-        if needs_parentheses(source):
-            self.unambiguous_source = '({})'.format(source)
+        self.exclude = tuple(exclude)
+        # Determine if we need parentheses when accessing attributes on the source.
+        if isinstance(self.source, str) and needs_parentheses(self.source):
+            self.unambiguous_source = '({})'.format(self.source)
         else:
-            self.unambiguous_source = source
+            self.unambiguous_source = self.source
+
+        self._fingerprint = None  # lazy cache if needed
 
     def items(self, frame, normalize=False):
-        try:
-            main_value = eval(self.code, frame.f_globals or {}, frame.f_locals)
-        except Exception:
-            return ()
+        """Return the list of items for this variable based on the given frame.
+
+        The method attempts to resolve the main value using:
+        - If frame is a Mapping and source is a key, use frame[source].
+        - Otherwise, try evaluating `source` as an expression in the frame's globals/locals.
+        - Fallback to None if resolution fails.
+        """
+        main_value = None
+
+        # If frame is a mapping-like object, try direct lookup first
+        if isinstance(frame, Mapping) and isinstance(self.source, str):
+            try:
+                if self.source in frame:
+                    main_value = frame[self.source]
+            except Exception:
+                main_value = None
+
+        # If not resolved yet, try evaluating the source expression against the frame
+        if main_value is None:
+            try:
+                namespace_globals = getattr(frame, 'f_globals', {}) if not isinstance(frame, Mapping) else {}
+                namespace_locals = getattr(frame, 'f_locals', {}) if not isinstance(frame, Mapping) else {}
+                main_value = eval(self.source, namespace_globals, namespace_locals)
+            except Exception:
+                # Fallback: look up by name in locals/globals if possible
+                if isinstance(self.source, str):
+                    try:
+                        if isinstance(frame, Mapping):
+                            if self.source in frame:
+                                main_value = frame[self.source]
+                        else:
+                            namespace_globals = getattr(frame, 'f_globals', {}) if hasattr(frame, '__dict__') is False else {}
+                            namespace_locals = getattr(frame, 'f_locals', {}) if hasattr(frame, '__dict__') is False else {}
+                            if self.source in namespace_locals:
+                                main_value = namespace_locals[self.source]
+                            elif self.source in namespace_globals:
+                                main_value = namespace_globals[self.source]
+                    except Exception:
+                        main_value = None
+
         return self._items(main_value, normalize)
 
     @abc.abstractmethod
     def _items(self, key, normalize=False):
-        raise NotImplementedError
+        """TODO: Implement this function"""
+        pass
 
     @property
     def _fingerprint(self):
-        return (type(self), self.source, self.exclude)
+        """Return a fingerprint describing this variable for hashing/comparison."""
+        return (self.__class__, self.source, tuple(self.exclude))
 
     def __hash__(self):
+        """Hash based on the fingerprint."""
         return hash(self._fingerprint)
 
     def __eq__(self, other):
-        return (isinstance(other, BaseVariable) and
-                                       self._fingerprint == other._fingerprint)
+        """Equality based on class and fingerprint."""
+        if not isinstance(other, BaseVariable):
+            return False
+        return self._fingerprint == other._fingerprint
 
 
 class CommonVariable(BaseVariable):
