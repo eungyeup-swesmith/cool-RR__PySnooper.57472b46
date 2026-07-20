@@ -235,7 +235,6 @@ class Tracer:
                  prefix='', overwrite=False, thread_info=False, custom_repr=(),
                  max_variable_length=100, normalize=False, relative_time=False,
                  color=True):
-        self._write = get_write_function(output, overwrite)
 
         self.watch = [
             v if isinstance(v, BaseVariable) else CommonVariable(v)
@@ -252,16 +251,13 @@ class Tracer:
         self.thread_info_padding = 0
         assert self.depth >= 1
         self.target_codes = set()
-        self.target_frames = set()
         self.thread_local = threading.local()
         if len(custom_repr) == 2 and not all(isinstance(x,
                       pycompat.collections_abc.Iterable) for x in custom_repr):
-            custom_repr = (custom_repr,)
-        self.custom_repr = custom_repr
+            pass
         self.last_source_path = None
         self.max_variable_length = max_variable_length
         self.normalize = normalize
-        self.relative_time = relative_time
         self.color = color and sys.platform in ('linux', 'linux2', 'cygwin',
                                                 'darwin')
 
@@ -269,7 +265,6 @@ class Tracer:
             self._FOREGROUND_BLUE = '\x1b[34m'
             self._FOREGROUND_CYAN = '\x1b[36m'
             self._FOREGROUND_GREEN = '\x1b[32m'
-            self._FOREGROUND_MAGENTA = '\x1b[35m'
             self._FOREGROUND_RED = '\x1b[31m'
             self._FOREGROUND_RESET = '\x1b[39m'
             self._FOREGROUND_YELLOW = '\x1b[33m'
@@ -281,13 +276,10 @@ class Tracer:
             self._FOREGROUND_BLUE = ''
             self._FOREGROUND_CYAN = ''
             self._FOREGROUND_GREEN = ''
-            self._FOREGROUND_MAGENTA = ''
             self._FOREGROUND_RED = ''
             self._FOREGROUND_RESET = ''
             self._FOREGROUND_YELLOW = ''
-            self._STYLE_BRIGHT = ''
             self._STYLE_DIM = ''
-            self._STYLE_NORMAL = ''
             self._STYLE_RESET_ALL = ''
 
     def __call__(self, function_or_class):
