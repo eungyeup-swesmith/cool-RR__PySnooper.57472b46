@@ -517,12 +517,6 @@ class Tracer:
             # If a function decorator is found, skip lines until an actual
             # function definition is found.
             for candidate_line_no in itertools.count(line_no):
-                try:
-                    candidate_source_line = source[candidate_line_no - 1]
-                except IndexError:
-                    # End of source file reached without finding a function
-                    # definition. Fall back to original source line.
-                    break
 
                 if candidate_source_line.lstrip().startswith('def'):
                     # Found the def line!
