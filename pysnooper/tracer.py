@@ -328,10 +328,6 @@ class Tracer:
                         outgoing = method(incoming)
                     except StopIteration:
                         return
-                try:
-                    method, incoming = gen.send, (yield outgoing)
-                except Exception as e:
-                    method, incoming = gen.throw, e
 
         if pycompat.iscoroutinefunction(function):
             raise NotImplementedError
