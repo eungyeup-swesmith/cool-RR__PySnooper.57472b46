@@ -362,34 +362,6 @@ class Tracer:
         self.start_times[calling_frame] = datetime_module.datetime.now()
         sys.settrace(self.trace)
 
-    def __exit__(self, exc_type, exc_value, exc_traceback):
-        if DISABLED:
-            return
-        stack = self.thread_local.original_trace_functions
-        sys.settrace(stack.pop())
-        calling_frame = inspect.currentframe().f_back
-        self.target_frames.discard(calling_frame)
-        self.frame_to_local_reprs.pop(calling_frame, None)
-
-        ### Writing elapsed time: #############################################
-        #                                                                     #
-        _FOREGROUND_YELLOW = self._FOREGROUND_YELLOW
-        _STYLE_DIM = self._STYLE_DIM
-        _STYLE_NORMAL = self._STYLE_NORMAL
-        _STYLE_RESET_ALL = self._STYLE_RESET_ALL
-
-        start_time = self.start_times.pop(calling_frame)
-        duration = datetime_module.datetime.now() - start_time
-        elapsed_time_string = pycompat.timedelta_format(duration)
-        indent = ' ' * 4 * (thread_global.depth + 1)
-        self.write(
-            '{indent}{_FOREGROUND_YELLOW}{_STYLE_DIM}'
-            'Elapsed time: {_STYLE_NORMAL}{elapsed_time_string}'
-            '{_STYLE_RESET_ALL}'.format(**locals())
-        )
-        #                                                                     #
-        ### Finished writing elapsed time. ####################################
-
     def _is_internal_frame(self, frame):
         return frame.f_code.co_filename == Tracer.__enter__.__code__.co_filename
 
