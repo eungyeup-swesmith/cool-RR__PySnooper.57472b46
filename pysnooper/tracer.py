@@ -335,12 +335,6 @@ class Tracer:
 
         if pycompat.iscoroutinefunction(function):
             raise NotImplementedError
-        if pycompat.isasyncgenfunction(function):
-            raise NotImplementedError
-        elif inspect.isgeneratorfunction(function):
-            return generator_wrapper
-        else:
-            return simple_wrapper
 
     def write(self, s):
         s = u'{self.prefix}{s}\n'.format(**locals())
