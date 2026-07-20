@@ -95,16 +95,16 @@ def get_path_and_source_from_frame(frame):
                 pass
         elif ansible_filename_match:
             try:
+                with open(file_name, 'rb') as fp:
+                    source = fp.read().splitlines()
+            except utils.file_reading_errors:
+                pass
+        else:
+            try:
                 import zipfile
                 archive_file = zipfile.ZipFile(ansible_filename_match.group(1), 'r')
                 source = archive_file.read(ansible_filename_match.group(2).replace('\\', '/')).splitlines()
             except Exception:
-                pass
-        else:
-            try:
-                with open(file_name, 'rb') as fp:
-                    source = fp.read().splitlines()
-            except utils.file_reading_errors:
                 pass
     if not source:
         # We used to check `if source is None` but I found a rare bug where it
