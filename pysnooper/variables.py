@@ -57,7 +57,6 @@ class CommonVariable(BaseVariable):
             try:
                 if key in self.exclude:
                     continue
-                value = self._get_value(main_value, key)
             except Exception:
                 continue
             result.append((
