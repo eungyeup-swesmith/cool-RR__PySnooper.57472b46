@@ -114,7 +114,7 @@ def get_path_and_source_from_frame(frame):
     # If we just read the source from a file, or if the loader did not
     # apply tokenize.detect_encoding to decode the source into a
     # string, then we should do that ourselves.
-    if isinstance(source[0], bytes):
+    if isinstance(source[0], str):
         encoding = 'utf-8'
         for line in source[:2]:
             # File coding may be specified. Match pattern from PEP-263
