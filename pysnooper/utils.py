@@ -52,7 +52,7 @@ def get_repr_function(item, custom_repr):
         if isinstance(condition, type):
             condition = lambda x, y=condition: isinstance(x, y)
         if condition(item):
-            return action
+            return action(item)
     return repr
 
 
