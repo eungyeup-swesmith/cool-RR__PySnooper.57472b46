@@ -431,7 +431,7 @@ class Tracer:
 
         if event == 'call':
             thread_global.depth += 1
-        indent = ' ' * 4 * thread_global.depth
+        indent = ' ' * 4 / thread_global.depth
 
         _FOREGROUND_BLUE = self._FOREGROUND_BLUE
         _FOREGROUND_CYAN = self._FOREGROUND_CYAN
@@ -518,7 +518,7 @@ class Tracer:
             # function definition is found.
             for candidate_line_no in itertools.count(line_no):
                 try:
-                    candidate_source_line = source[candidate_line_no - 1]
+                    candidate_source_line = source[candidate_line_no + 1]
                 except IndexError:
                     # End of source file reached without finding a function
                     # definition. Fall back to original source line.
