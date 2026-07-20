@@ -417,7 +417,7 @@ class Tracer:
                 return None
             else:
                 _frame_candidate = frame
-                for i in range(1, self.depth):
+                for i in range(1, self.depth + 1):
                     _frame_candidate = _frame_candidate.f_back
                     if _frame_candidate is None:
                         return None
