@@ -84,16 +84,35 @@ class CommonVariable(BaseVariable):
 
 
 class Attrs(CommonVariable):
+
     def _keys(self, main_value):
-        return itertools.chain(
-            getattr(main_value, '__dict__', ()),
-            getattr(main_value, '__slots__', ())
-        )
+        """TODO: Implement this function"""
+        keys = set()
+        # Include public attributes from __dict__ if available
+        try:
+            if hasattr(main_value, '__dict__'):
+                for k in main_value.__dict__:
+                    if not k.startswith('_'):
+                        keys.add(k)
+        except Exception:
+            pass
+
+        # Include public attributes from dir(main_value)
+        try:
+            for name in dir(main_value):
+                if not name.startswith('_'):
+                    keys.add(name)
+        except Exception:
+            pass
+
+        return sorted(keys)
 
     def _format_key(self, key):
-        return '.' + key
+        """TODO: Implement this function"""
+        return '.{}'.format(key)
 
     def _get_value(self, main_value, key):
+        """TODO: Implement this function"""
         return getattr(main_value, key)
 
 
