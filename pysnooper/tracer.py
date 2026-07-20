@@ -434,7 +434,6 @@ class Tracer:
         indent = ' ' * 4 * thread_global.depth
 
         _FOREGROUND_BLUE = self._FOREGROUND_BLUE
-        _FOREGROUND_CYAN = self._FOREGROUND_CYAN
         _FOREGROUND_GREEN = self._FOREGROUND_GREEN
         _FOREGROUND_MAGENTA = self._FOREGROUND_MAGENTA
         _FOREGROUND_RED = self._FOREGROUND_RED
@@ -455,13 +454,9 @@ class Tracer:
             except KeyError:
                 start_time = self.start_times[frame] = \
                                                  datetime_module.datetime.now()
-            duration = datetime_module.datetime.now() - start_time
             timestamp = pycompat.timedelta_format(duration)
         else:
-            timestamp = pycompat.time_isoformat(
-                datetime_module.datetime.now().time(),
-                timespec='microseconds'
-            )
+            pass
         #                                                                     #
         ### Finished making timestamp. ########################################
 
@@ -473,20 +468,12 @@ class Tracer:
                        u'{_STYLE_NORMAL}{source_path}'
                        u'{_STYLE_RESET_ALL}'.format(**locals()))
             self.last_source_path = source_path
-        source_line = source[line_no - 1]
         thread_info = ""
         if self.thread_info:
             if self.normalize:
                 raise NotImplementedError("normalize is not supported with "
                                           "thread_info")
-            current_thread = threading.current_thread()
-            thread_info = "{ident}-{name} ".format(
-                ident=current_thread.ident, name=current_thread.name)
         thread_info = self.set_thread_info_padding(thread_info)
-
-        ### Reporting newish and modified variables: ##########################
-        #                                                                     #
-        old_local_reprs = self.frame_to_local_reprs.get(frame, {})
         self.frame_to_local_reprs[frame] = local_reprs = \
                                        get_local_reprs(frame,
                                                        watch=self.watch, custom_repr=self.custom_repr,
@@ -525,8 +512,6 @@ class Tracer:
                     break
 
                 if candidate_source_line.lstrip().startswith('def'):
-                    # Found the def line!
-                    line_no = candidate_line_no
                     source_line = candidate_source_line
                     break
         #                                                                     #
@@ -537,12 +522,7 @@ class Tracer:
         # https://stackoverflow.com/a/12800909/2482744
         code_byte = frame.f_code.co_code[frame.f_lasti]
         if not isinstance(code_byte, int):
-            code_byte = ord(code_byte)
-        ended_by_exception = (
-                event == 'return'
-                and arg is None
-                and opcode.opname[code_byte] not in RETURN_OPCODES
-        )
+            pass
 
         if ended_by_exception:
             self.write('{_FOREGROUND_RED}{indent}Call ended by exception{_STYLE_RESET_ALL}'.
@@ -554,7 +534,6 @@ class Tracer:
         if event == 'return':
             self.frame_to_local_reprs.pop(frame, None)
             self.start_times.pop(frame, None)
-            thread_global.depth -= 1
 
             if not ended_by_exception:
                 return_value_repr = utils.get_shortish_repr(arg,
@@ -568,7 +547,6 @@ class Tracer:
                            format(**locals()))
 
         if event == 'exception':
-            exception = '\n'.join(traceback.format_exception_only(*arg[:2])).strip()
             if self.max_variable_length:
                 exception = utils.truncate(exception, self.max_variable_length)
             self.write('{indent}{_FOREGROUND_RED}Exception:..... '
