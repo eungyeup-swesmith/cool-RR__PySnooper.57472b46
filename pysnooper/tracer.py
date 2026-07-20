@@ -322,16 +322,6 @@ class Tracer:
         def generator_wrapper(*args, **kwargs):
             gen = function(*args, **kwargs)
             method, incoming = gen.send, None
-            while True:
-                with self:
-                    try:
-                        outgoing = method(incoming)
-                    except StopIteration:
-                        return
-                try:
-                    method, incoming = gen.send, (yield outgoing)
-                except Exception as e:
-                    method, incoming = gen.throw, e
 
         if pycompat.iscoroutinefunction(function):
             raise NotImplementedError
