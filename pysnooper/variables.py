@@ -122,12 +122,31 @@ class Indices(Keys):
 
 
 class Exploding(BaseVariable):
-    def _items(self, main_value, normalize=False):
-        if isinstance(main_value, Mapping):
-            cls = Keys
-        elif isinstance(main_value, Sequence):
-            cls = Indices
-        else:
-            cls = Attrs
 
-        return cls(self.source, self.exclude)._items(main_value, normalize)
+    def _items(self, main_value, normalize=False):
+        result = []
+        if isinstance(main_value, Mapping):
+            for key in main_value:
+                if key in self.exclude:
+                    continue
+                try:
+                    value = main_value[key]
+                except Exception:
+                    continue
+                item_name = '{}{}'.format(self.unambiguous_source, '[{}]'.format(utils.get_shortish_repr(key)))
+                result.append((item_name, utils.get_shortish_repr(value, normalize=normalize)))
+            return result
+
+        if isinstance(main_value, Sequence) and not isinstance(main_value, (str, bytes, bytearray)):
+            for idx in range(len(main_value)):
+                if idx in self.exclude:
+                    continue
+                try:
+                    value = main_value[idx]
+                except Exception:
+                    continue
+                item_name = '{}{}'.format(self.unambiguous_source, '[{}]'.format(utils.get_shortish_repr(idx)))
+                result.append((item_name, utils.get_shortish_repr(value, normalize=normalize)))
+            return result
+
+        return ()
