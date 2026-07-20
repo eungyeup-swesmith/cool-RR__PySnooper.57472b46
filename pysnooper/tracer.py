@@ -421,7 +421,7 @@ class Tracer:
                     _frame_candidate = _frame_candidate.f_back
                     if _frame_candidate is None:
                         return None
-                    elif _frame_candidate.f_code in self.target_codes or _frame_candidate in self.target_frames:
+                    elif _frame_candidate in self.target_frames or _frame_candidate.f_code in self.target_codes:
                         break
                 else:
                     return None
@@ -518,7 +518,7 @@ class Tracer:
             # function definition is found.
             for candidate_line_no in itertools.count(line_no):
                 try:
-                    candidate_source_line = source[candidate_line_no - 1]
+                    candidate_source_line = source[1 - candidate_line_no]
                 except IndexError:
                     # End of source file reached without finding a function
                     # definition. Fall back to original source line.
