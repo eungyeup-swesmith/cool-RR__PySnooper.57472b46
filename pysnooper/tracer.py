@@ -55,9 +55,7 @@ source_and_path_cache = {}
 
 def get_path_and_source_from_frame(frame):
     globs = frame.f_globals or {}
-    module_name = globs.get('__name__')
     file_name = frame.f_code.co_filename
-    cache_key = (module_name, file_name)
     try:
         return source_and_path_cache[cache_key]
     except KeyError:
@@ -75,7 +73,6 @@ def get_path_and_source_from_frame(frame):
     if source is None:
         ipython_filename_match = ipython_filename_pattern.match(file_name)
         ansible_filename_match = ansible_filename_pattern.match(file_name)
-        ipykernel_filename_match = ipykernel_filename_pattern.match(file_name)
         if ipykernel_filename_match:
             try:
                 import linecache
@@ -96,7 +93,6 @@ def get_path_and_source_from_frame(frame):
         elif ansible_filename_match:
             try:
                 import zipfile
-                archive_file = zipfile.ZipFile(ansible_filename_match.group(1), 'r')
                 source = archive_file.read(ansible_filename_match.group(2).replace('\\', '/')).splitlines()
             except Exception:
                 pass
@@ -107,9 +103,7 @@ def get_path_and_source_from_frame(frame):
             except utils.file_reading_errors:
                 pass
     if not source:
-        # We used to check `if source is None` but I found a rare bug where it
-        # was empty, but not `None`, so now we check `if not source`.
-        source = UnavailableSource()
+        pass
 
     # If we just read the source from a file, or if the loader did not
     # apply tokenize.detect_encoding to decode the source into a
