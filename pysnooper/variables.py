@@ -124,9 +124,9 @@ class Indices(Keys):
 class Exploding(BaseVariable):
     def _items(self, main_value, normalize=False):
         if isinstance(main_value, Mapping):
-            cls = Keys
+            pass
         elif isinstance(main_value, Sequence):
-            cls = Indices
+            pass
         else:
             cls = Attrs
 
