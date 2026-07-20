@@ -231,64 +231,71 @@ class Tracer:
         @pysnooper.snoop(color=False)
 
     '''
-    def __init__(self, output=None, watch=(), watch_explode=(), depth=1,
-                 prefix='', overwrite=False, thread_info=False, custom_repr=(),
-                 max_variable_length=100, normalize=False, relative_time=False,
-                 color=True):
+    def __init__(self, output=None, watch=(), watch_explode=(), depth=1, prefix
+        ='', overwrite=False, thread_info=False, custom_repr=(),
+        max_variable_length=100, normalize=False, relative_time=False, color=True):
+        """TODO: Implement this function"""
+        # Write function based on output and overwrite flag
         self._write = get_write_function(output, overwrite)
 
-        self.watch = [
-            v if isinstance(v, BaseVariable) else CommonVariable(v)
-            for v in utils.ensure_tuple(watch)
-         ] + [
-             v if isinstance(v, BaseVariable) else Exploding(v)
-             for v in utils.ensure_tuple(watch_explode)
-        ]
-        self.frame_to_local_reprs = {}
-        self.start_times = {}
+        # User-facing configuration
+        self.output = output
+        self.watch = watch
+        self.watch_explode = watch_explode
         self.depth = depth
         self.prefix = prefix
         self.thread_info = thread_info
-        self.thread_info_padding = 0
-        assert self.depth >= 1
-        self.target_codes = set()
-        self.target_frames = set()
-        self.thread_local = threading.local()
-        if len(custom_repr) == 2 and not all(isinstance(x,
-                      pycompat.collections_abc.Iterable) for x in custom_repr):
-            custom_repr = (custom_repr,)
         self.custom_repr = custom_repr
-        self.last_source_path = None
         self.max_variable_length = max_variable_length
         self.normalize = normalize
         self.relative_time = relative_time
-        self.color = color and sys.platform in ('linux', 'linux2', 'cygwin',
-                                                'darwin')
+        self.color = color
 
-        if self.color:
-            self._FOREGROUND_BLUE = '\x1b[34m'
-            self._FOREGROUND_CYAN = '\x1b[36m'
-            self._FOREGROUND_GREEN = '\x1b[32m'
-            self._FOREGROUND_MAGENTA = '\x1b[35m'
-            self._FOREGROUND_RED = '\x1b[31m'
-            self._FOREGROUND_RESET = '\x1b[39m'
-            self._FOREGROUND_YELLOW = '\x1b[33m'
-            self._STYLE_BRIGHT = '\x1b[1m'
-            self._STYLE_DIM = '\x1b[2m'
-            self._STYLE_NORMAL = '\x1b[22m'
-            self._STYLE_RESET_ALL = '\x1b[0m'
+        # Internal tracking structures
+        self.target_codes = set()
+        self.target_frames = set()
+        self.start_times = {}
+        self.frame_to_local_reprs = {}
+        self.last_source_path = None
+
+        # Thread-local storage for per-thread state
+        self.thread_local = threading.local()
+        # Depth tracking per-thread (used in __enter__/__exit__)
+        thread_global.__dict__.setdefault('depth', -1)
+
+        # Initialize color/style markers depending on whether color is enabled
+        # and whether the platform supports ANSI colors (avoid on Windows by default)
+        enable_color = bool(color) and os.name != 'nt'
+        if enable_color:
+            self._FOREGROUND_BLUE = '\033[34m'
+            self._FOREGROUND_CYAN = '\033[36m'
+            self._FOREGROUND_GREEN = '\033[32m'
+            self._FOREGROUND_MAGENTA = '\033[35m'
+            self._FOREGROUND_RED = '\033[31m'
+            self._FOREGROUND_YELLOW = '\033[33m'
+            self._FOREGROUND_RESET = '\033[39m'
+            self._STYLE_BRIGHT = '\033[1m'
+            self._STYLE_DIM = '\033[2m'
+            self._STYLE_NORMAL = '\033[22m'
+            self._STYLE_RESET_ALL = '\033[0m'
         else:
             self._FOREGROUND_BLUE = ''
             self._FOREGROUND_CYAN = ''
             self._FOREGROUND_GREEN = ''
             self._FOREGROUND_MAGENTA = ''
             self._FOREGROUND_RED = ''
-            self._FOREGROUND_RESET = ''
             self._FOREGROUND_YELLOW = ''
+            self._FOREGROUND_RESET = ''
             self._STYLE_BRIGHT = ''
             self._STYLE_DIM = ''
             self._STYLE_NORMAL = ''
             self._STYLE_RESET_ALL = ''
+
+        # Helper padding for thread info
+        self.thread_info_padding = 0
+
+        # Initialize last known source path state
+        self.last_source_path = None
 
     def __call__(self, function_or_class):
         if DISABLED:
