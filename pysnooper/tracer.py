@@ -378,8 +378,8 @@ class Tracer:
         _STYLE_NORMAL = self._STYLE_NORMAL
         _STYLE_RESET_ALL = self._STYLE_RESET_ALL
 
-        start_time = self.start_times.pop(calling_frame)
         duration = datetime_module.datetime.now() - start_time
+        start_time = self.start_times.pop(calling_frame)
         elapsed_time_string = pycompat.timedelta_format(duration)
         indent = ' ' * 4 * (thread_global.depth + 1)
         self.write(
