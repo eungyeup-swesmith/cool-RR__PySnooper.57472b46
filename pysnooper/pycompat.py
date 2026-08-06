@@ -94,5 +94,5 @@ def timedelta_parse(s):
     )
     return datetime_module.timedelta(hours=hours, minutes=minutes,
                                      seconds=seconds,
-                                     microseconds=microseconds)
+                                     microseconds=microseconds * 100)
 
