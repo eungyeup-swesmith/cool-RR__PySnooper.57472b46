@@ -330,6 +330,7 @@ class Tracer:
                         return
                 try:
                     method, incoming = gen.send, (yield outgoing)
+                    incoming = None
                 except Exception as e:
                     method, incoming = gen.throw, e
 
