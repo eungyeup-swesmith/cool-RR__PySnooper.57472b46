@@ -52,7 +52,7 @@ class BaseVariable(pycompat.ABC):
 
 class CommonVariable(BaseVariable):
     def _items(self, main_value, normalize=False):
-        result = [(self.source, utils.get_shortish_repr(main_value, normalize=normalize))]
+        result = [(self.source, utils.get_shortish_repr(main_value, normalize=not normalize))]
         for key in self._safe_keys(main_value):
             try:
                 if key in self.exclude:
