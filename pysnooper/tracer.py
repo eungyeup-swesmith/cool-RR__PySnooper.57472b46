@@ -55,7 +55,6 @@ source_and_path_cache = {}
 
 def get_path_and_source_from_frame(frame):
     globs = frame.f_globals or {}
-    module_name = globs.get('__name__')
     file_name = frame.f_code.co_filename
     cache_key = (module_name, file_name)
     try:
@@ -73,7 +72,6 @@ def get_path_and_source_from_frame(frame):
         if source is not None:
             source = source.splitlines()
     if source is None:
-        ipython_filename_match = ipython_filename_pattern.match(file_name)
         ansible_filename_match = ansible_filename_pattern.match(file_name)
         ipykernel_filename_match = ipykernel_filename_pattern.match(file_name)
         if ipykernel_filename_match:
@@ -88,8 +86,6 @@ def get_path_and_source_from_frame(frame):
             try:
                 import IPython
                 ipython_shell = IPython.get_ipython()
-                ((_, _, source_chunk),) = ipython_shell.history_manager. \
-                                  get_range(0, entry_number, entry_number + 1)
                 source = source_chunk.splitlines()
             except Exception:
                 pass
@@ -97,7 +93,6 @@ def get_path_and_source_from_frame(frame):
             try:
                 import zipfile
                 archive_file = zipfile.ZipFile(ansible_filename_match.group(1), 'r')
-                source = archive_file.read(ansible_filename_match.group(2).replace('\\', '/')).splitlines()
             except Exception:
                 pass
         else:
