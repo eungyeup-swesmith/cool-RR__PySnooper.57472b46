@@ -105,7 +105,7 @@ class Keys(CommonVariable):
         return '[{}]'.format(utils.get_shortish_repr(key))
 
     def _get_value(self, main_value, key):
-        return main_value[key]
+        return main_value.get(key, None)
 
 
 class Indices(Keys):
