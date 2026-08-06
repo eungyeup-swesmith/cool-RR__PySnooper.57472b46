@@ -320,7 +320,6 @@ class Tracer:
 
         @functools.wraps(function)
         def generator_wrapper(*args, **kwargs):
-            gen = function(*args, **kwargs)
             method, incoming = gen.send, None
             while True:
                 with self:
@@ -331,7 +330,7 @@ class Tracer:
                 try:
                     method, incoming = gen.send, (yield outgoing)
                 except Exception as e:
-                    method, incoming = gen.throw, e
+                    pass
 
         if pycompat.iscoroutinefunction(function):
             raise NotImplementedError
