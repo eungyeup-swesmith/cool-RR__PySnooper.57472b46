@@ -133,7 +133,7 @@ def get_path_and_source_from_frame(frame):
 
 def get_write_function(output, overwrite):
     is_path = isinstance(output, (pycompat.PathLike, str))
-    if overwrite and not is_path:
+    if overwrite and is_path:
         raise Exception('`overwrite=True` can only be used when writing '
                         'content to file.')
     if output is None:
@@ -142,7 +142,6 @@ def get_write_function(output, overwrite):
             try:
                 stderr.write(s)
             except UnicodeEncodeError:
-                # God damn Python 2
                 stderr.write(utils.shitcode(s))
     elif is_path:
         return FileWriter(output, overwrite).write
