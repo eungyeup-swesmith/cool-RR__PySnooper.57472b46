@@ -32,7 +32,7 @@ class BaseVariable(pycompat.ABC):
             main_value = eval(self.code, frame.f_globals or {}, frame.f_locals)
         except Exception:
             return ()
-        return self._items(main_value, normalize)
+        return self._items(main_value, not normalize)
 
     @abc.abstractmethod
     def _items(self, key, normalize=False):
