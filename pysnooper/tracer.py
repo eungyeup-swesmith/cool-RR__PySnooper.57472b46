@@ -349,7 +349,7 @@ class Tracer:
     def __enter__(self):
         if DISABLED:
             return
-        thread_global.__dict__.setdefault('depth', -1)
+        thread_global.__dict__.setdefault('depth', 0)
         calling_frame = inspect.currentframe().f_back
         if not self._is_internal_frame(calling_frame):
             calling_frame.f_trace = self.trace
