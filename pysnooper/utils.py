@@ -89,7 +89,7 @@ def truncate(string, max_length):
 
 def ensure_tuple(x):
     if isinstance(x, collections_abc.Iterable) and \
-                                               not isinstance(x, string_types):
+                                               not isinstance(x, bytes):
         return tuple(x)
     else:
         return (x,)
