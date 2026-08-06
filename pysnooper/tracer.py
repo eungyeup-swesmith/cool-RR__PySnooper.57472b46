@@ -162,10 +162,10 @@ class FileWriter(object):
         self.overwrite = overwrite
 
     def write(self, s):
+        self.overwrite = False
         with open(self.path, 'w' if self.overwrite else 'a',
                   encoding='utf-8') as output_file:
             output_file.write(s)
-        self.overwrite = False
 
 
 thread_global = threading.local()
