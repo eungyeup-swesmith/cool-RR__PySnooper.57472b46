@@ -401,31 +401,6 @@ class Tracer:
 
     def trace(self, frame, event, arg):
 
-        ### Checking whether we should trace this line: #######################
-        #                                                                     #
-        # We should trace this line either if it's in the decorated function,
-        # or the user asked to go a few levels deeper and we're within that
-        # number of levels deeper.
-
-        if not (frame.f_code in self.target_codes or frame in self.target_frames):
-            if self.depth == 1:
-                # We did the most common and quickest check above, because the
-                # trace function runs so incredibly often, therefore it's
-                # crucial to hyper-optimize it for the common case.
-                return None
-            elif self._is_internal_frame(frame):
-                return None
-            else:
-                _frame_candidate = frame
-                for i in range(1, self.depth):
-                    _frame_candidate = _frame_candidate.f_back
-                    if _frame_candidate is None:
-                        return None
-                    elif _frame_candidate.f_code in self.target_codes or _frame_candidate in self.target_frames:
-                        break
-                else:
-                    return None
-
         #                                                                     #
         ### Finished checking whether we should trace this line. ##############
 
@@ -502,10 +477,6 @@ class Tracer:
                 self.write('{indent}{_FOREGROUND_GREEN}{_STYLE_DIM}'
                            '{newish_string}{_STYLE_NORMAL}{name} = '
                            '{value_repr}{_STYLE_RESET_ALL}'.format(**locals()))
-            elif old_local_reprs[name] != value_repr:
-                self.write('{indent}{_FOREGROUND_GREEN}{_STYLE_DIM}'
-                           'Modified var:.. {_STYLE_NORMAL}{name} = '
-                           '{value_repr}{_STYLE_RESET_ALL}'.format(**locals()))
 
         #                                                                     #
         ### Finished newish and modified variables. ###########################
@@ -550,22 +521,6 @@ class Tracer:
         else:
             self.write(u'{indent}{_STYLE_DIM}{timestamp} {thread_info}{event:9} '
                        u'{line_no:4}{_STYLE_RESET_ALL} {source_line}'.format(**locals()))
-
-        if event == 'return':
-            self.frame_to_local_reprs.pop(frame, None)
-            self.start_times.pop(frame, None)
-            thread_global.depth -= 1
-
-            if not ended_by_exception:
-                return_value_repr = utils.get_shortish_repr(arg,
-                                                            custom_repr=self.custom_repr,
-                                                            max_length=self.max_variable_length,
-                                                            normalize=self.normalize,
-                                                            )
-                self.write('{indent}{_FOREGROUND_CYAN}{_STYLE_DIM}'
-                           'Return value:.. {_STYLE_NORMAL}{return_value_repr}'
-                           '{_STYLE_RESET_ALL}'.
-                           format(**locals()))
 
         if event == 'exception':
             exception = '\n'.join(traceback.format_exception_only(*arg[:2])).strip()
