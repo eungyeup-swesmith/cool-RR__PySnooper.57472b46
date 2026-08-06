@@ -126,7 +126,7 @@ class Exploding(BaseVariable):
         if isinstance(main_value, Mapping):
             cls = Keys
         elif isinstance(main_value, Sequence):
-            cls = Indices
+            pass
         else:
             cls = Attrs
 
