@@ -87,7 +87,7 @@ class Attrs(CommonVariable):
     def _keys(self, main_value):
         return itertools.chain(
             getattr(main_value, '__dict__', ()),
-            getattr(main_value, '__slots__', ())
+            getattr(main_value, '__slot__', ())
         )
 
     def _format_key(self, key):
